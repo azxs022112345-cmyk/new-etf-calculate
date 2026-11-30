@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>極簡黑客風 ETF 複利計算機 v2.0</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 修正舊版語法錯誤：全站重置 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: #121212;
+            color: #FFFFFF;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 32px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 880px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 48px;
+        }
+
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: -16px;
+        }
+
+        h1 {
+            font-size: 24px;
+            letter-spacing: 1px;
+            font-weight: 800;
+        }
+
+        .version-tag {
+            font-size: 12px;
+            color: #777777;
+            letter-spacing: 1px;
+        }
+
+        .left-panel, .right-panel {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        /* 投資情境一鍵套用 */
+        .preset-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .section-label {
+            font-size: 12px;
+            color: #888888;
+            letter-spacing: 0.5px;
+        }
+
+        .preset-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .preset-btn {
+            background-color: #1E1E1E;
+            color: #BBBBBB;
+            border: none;
+            padding: 8px 14px;
+            font-size: 13px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .preset-btn:hover {
+            background-color: #2C2C2C;
+            color: #FFFFFF;
+        }
+
+        .preset-btn.active {
+            background-color: #FFFFFF;
+            color: #121212;
+            font-weight: 700;
+        }
+
+        /* 滑動拉桿與可編輯數值區 */
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            color: #CCCCCC;
+        }
+
+        .input-wrapper {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+        }
+
+        .num-input {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #333333;
+            color: #FFFFFF;
+            font-size: 15px;
+            font-weight: 700;
+            text-align: right;
+            width: 100px;
+            padding: 2px 4px;
+            outline: none;
+            font-variant-numeric: tabular-nums;
+            transition: border-color 0.15s;
+        }
+
+        .num-input:focus {
+            border-bottom-color: #FFFFFF;
+        }
+
+        /* 隱藏數字輸入框預設上下箭頭 */
+        .num-input::-webkit-outer-spin-button,
+        .num-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .num-input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        .unit-label {
+            font-size: 13px;
+            color: #888888;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 2px;
+            background: #444444;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* 通膨開關 */
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 4px;
+        }
+
+        .toggle-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .toggle-title {
+            font-size: 14px;
+            color: #CCCCCC;
+        }
+
+        .toggle-sub {
+            font-size: 12px;
+            color: #777777;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 42px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .switch-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #333333;
+            border-radius: 22px;
+            transition: background-color 0.2s;
+        }
+
+        .switch-slider::before {
+            content: "";
+            position: absolute;
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #888888;
+            border-radius: 50%;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        .switch input:checked + .switch-slider {
+            background-color: #FFFFFF;
+        }
+
+        .switch input:checked + .switch-slider::before {
+            transform: translateX(20px);
+            background-color: #121212;
+        }
+
+        /* 結果展示區 */
+        .result-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .result-title-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .result-title {
+            font-size: 13px;
+            color: #AAAAAA;
+        }
+
+        .inflation-badge {
+            display: none;
+            font-size: 11px;
+            color: #121212;
+            background-color: #FFFFFF;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: 700;
+        }
+
+        .inflation-badge.visible {
+            display: inline-block;
+        }
+
+        .result-number {
+            font-size: 20px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .highlight-total {
+            font-size: 40px;
+            font-weight: 900;
+            color: #FFFFFF;
+            letter-spacing: -0.5px;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.15;
+        }
+
+        .metrics-row {
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+            color: #AAAAAA;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .metrics-row strong {
+            color: #FFFFFF;
+            font-weight: 700;
+        }
+
+        .sub-results {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        /* 圖表切換區 */
+        .chart-section {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .chart-tabs {
+            display: flex;
+            gap: 8px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background-color: #1E1E1E;
+            color: #AAAAAA;
+            border: none;
+            padding: 8px 12px;
+            font-size: 13px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .tab-btn:hover {
+            color: #FFFFFF;
+        }
+
+        .tab-btn.active {
+            background-color: #FFFFFF;
+            color: #121212;
+            font-weight: 700;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 240px;
+        }
+
+        .custom-legend {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            font-size: 13px;
+            color: #CCCCCC;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+        }
+
+        .footnote {
+            width: 100%;
+            font-size: 12px;
+            color: #666666;
+            margin-top: -16px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>ETF 複利計算機</h1>
+        <span class="version-tag">MONTHLY COMPOUND · V2.0</span>
+    </div>
+
+    <!-- 左側：互動輸入區 -->
+    <div class="left-panel">
+        <!-- 投資情境快捷鍵 -->
+        <div class="preset-group">
+            <span class="section-label">快速套用年化報酬情境</span>
+            <div class="preset-buttons">
+                <button type="button" class="preset-btn" data-rate="5">保守 5%</button>
+                <button type="button" class="preset-btn active" data-rate="8">台股大盤 0050 (8%)</button>
+                <button type="button" class="preset-btn" data-rate="12">積極成長 12%</button>
+            </div>
+        </div>
+
+        <!-- 單筆初始本金 -->
+        <div class="slider-group">
+            <div class="label-row">
+                <label for="input-principal">單筆初始投入本金</label>
+                <div class="input-wrapper">
+                    <input type="number" class="num-input" id="input-principal" min="0" max="3000000" step="10000" value="100000">
+                    <span class="unit-label">元</span>
+                </div>
+            </div>
+            <input type="range" id="slider-principal" min="0" max="3000000" step="10000" value="100000">
+        </div>
+
+        <!-- 每月定期定額 -->
+        <div class="slider-group">
+            <div class="label-row">
+                <label for="input-monthly">每月定期定額金額</label>
+                <div class="input-wrapper">
+                    <input type="number" class="num-input" id="input-monthly" min="0" max="100000" step="1000" value="10000">
+                    <span class="unit-label">元</span>
+                </div>
+            </div>
+            <input type="range" id="slider-monthly" min="0" max="100000" step="1000" value="10000">
+        </div>
+
+        <!-- 預期年化報酬率 -->
+        <div class="slider-group">
+            <div class="label-row">
+                <label for="input-rate">預期年化報酬率</label>
+                <div class="input-wrapper">
+                    <input type="number" class="num-input" id="input-rate" min="1" max="20" step="0.1" value="8">
+                    <span class="unit-label">%</span>
+                </div>
+            </div>
+            <input type="range" id="slider-rate" min="1" max="20" step="0.1" value="8">
+        </div>
+
+        <!-- 投資年限 -->
+        <div class="slider-group">
+            <div class="label-row">
+                <label for="input-years">投資年限</label>
+                <div class="input-wrapper">
+                    <input type="number" class="num-input" id="input-years" min="1" max="50" step="1" value="15">
+                    <span class="unit-label">年</span>
+                </div>
+            </div>
+            <input type="range" id="slider-years" min="1" max="50" step="1" value="15">
+        </div>
+
+        <!-- 通膨調整開關 -->
+        <div class="toggle-row">
+            <div class="toggle-text">
+                <span class="toggle-title">計入通膨調整（預設 2% / 年）</span>
+                <span class="toggle-sub">換算為今日的實質購買力</span>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="toggle-inflation">
+                <span class="switch-slider"></span>
+            </label>
+        </div>
+    </div>
+
+    <!-- 右側：結果展示與雙圖表切換 -->
+    <div class="right-panel">
+        <div class="result-group">
+            <div class="result-title-row">
+                <span class="result-title">預估最終總資產</span>
+                <span class="inflation-badge" id="inflation-badge">實質購買力</span>
+            </div>
+            <span class="highlight-total" id="res-total">$0</span>
+            <div class="metrics-row">
+                <span>總報酬率 <strong id="res-roi">0%</strong></span>
+                <span>資產倍數 <strong id="res-multiple">0.00x</strong></span>
+            </div>
+        </div>
+
+        <div class="sub-results">
+            <div class="result-group">
+                <span class="result-title">總投入本金</span>
+                <span class="result-number" id="res-principal">$0</span>
+            </div>
+            <div class="result-group" style="text-align: right;">
+                <span class="result-title" id="res-interest-label">總獲利金額</span>
+                <span class="result-number" id="res-interest">$0</span>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <div class="chart-tabs">
+                <button type="button" class="tab-btn active" id="tab-doughnut">比例圓餅</button>
+                <button type="button" class="tab-btn" id="tab-line">成長曲線</button>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="myChart"></canvas>
+            </div>
+
+            <div class="custom-legend" id="custom-legend"></div>
+        </div>
+    </div>
+
+    <div class="footnote">
+        * 試算假設：採每月複利計算，定期定額於每月底投入，未計入手續費與稅賦；通膨調整採費雪方程式 (1+r)/(1+2%)-1 折算實質報酬率。
+    </div>
+</div>
+
+<script>
+    const controls = [
+        { slider: document.getElementById('slider-principal'), input: document.getElementById('input-principal'), min: 0, max: 3000000, isFloat: false },
+        { slider: document.getElementById('slider-monthly'), input: document.getElementById('input-monthly'), min: 0, max: 100000, isFloat: false },
+        { slider: document.getElementById('slider-rate'), input: document.getElementById('input-rate'), min: 1, max: 20, isFloat: true },
+        { slider: document.getElementById('slider-years'), input: document.getElementById('input-years'), min: 1, max: 50, isFloat: false }
+    ];
+
+    const toggleInflation = document.getElementById('toggle-inflation');
+    const inflationBadge = document.getElementById('inflation-badge');
+    const presetButtons = document.querySelectorAll('.preset-btn');
+    const tabDoughnut = document.getElementById('tab-doughnut');
+    const tabLine = document.getElementById('tab-line');
+
+    const resTotal = document.getElementById('res-total');
+    const resPrincipal = document.getElementById('res-principal');
+    const resInterest = document.getElementById('res-interest');
+    const resInterestLabel = document.getElementById('res-interest-label');
+    const resRoi = document.getElementById('res-roi');
+    const resMultiple = document.getElementById('res-multiple');
+    const customLegend = document.getElementById('custom-legend');
+
+    let myChart = null;
+    let currentChartType = 'doughnut'; // 'doughnut' | 'line'
+    const INFLATION_RATE = 0.02;
+
+    const formatCurrency = (num) => {
+        return new Intl.NumberFormat('zh-TW', {
+            style: 'currency',
+            currency: 'TWD',
+            maximumFractionDigits: 0
+        }).format(Math.round(num));
+    };
+
+    // 計算第 y 年的資產與累積本金
+    function calcYearSnapshot(P, PMT, monthlyRate, years) {
+        const months = years * 12;
+        const principal = P + PMT * months;
+        if (months === 0) return { principal: P, assets: P };
+
+        let assets;
+        if (Math.abs(monthlyRate) < 1e-9) {
+            assets = principal;
+        } else {
+            const factor = Math.pow(1 + monthlyRate, months);
+            const fvPrincipal = P * factor;
+            const fvMonthly = PMT * ((factor - 1) / monthlyRate);
+            assets = fvPrincipal + fvMonthly;
+        }
+        return { principal, assets };
+    }
+
+    function updatePresetHighlight(rateVal) {
+        presetButtons.forEach(btn => {
+            const btnRate = parseFloat(btn.dataset.rate);
+            btn.classList.toggle('active', Math.abs(btnRate - rateVal) < 0.01);
+        });
+    }
+
+    function calculate() {
+        const P = Math.max(0, parseFloat(controls[0].input.value) || 0);
+        const PMT = Math.max(0, parseFloat(controls[1].input.value) || 0);
+        const nominalRate = Math.max(0, parseFloat(controls[2].input.value) || 0) / 100;
+        const years = Math.max(1, Math.min(50, parseInt(controls[3].input.value) || 1));
+        const adjustInflation = toggleInflation.checked;
+
+        inflationBadge.classList.toggle('visible', adjustInflation);
+        updatePresetHighlight(nominalRate * 100);
+
+        // 費雪方程式計算實質年化報酬率
+        const effectiveAnnualRate = adjustInflation
+            ? ((1 + nominalRate) / (1 + INFLATION_RATE) - 1)
+            : nominalRate;
+        const monthlyRate = effectiveAnnualRate / 12;
+
+        // 逐年資料（供曲線圖使用）
+        const yearLabels = [];
+        const principalSeries = [];
+        const assetsSeries = [];
+
+        for (let y = 0; y <= years; y++) {
+            const snap = calcYearSnapshot(P, PMT, monthlyRate, y);
+            yearLabels.push(`第${y}年`);
+            principalSeries.push(Math.round(snap.principal));
+            assetsSeries.push(Math.round(snap.assets));
+        }
+
+        const totalPrincipal = principalSeries[years];
+        const totalAssets = assetsSeries[years];
+        const totalInterest = totalAssets - totalPrincipal;
+
+        // 更新主要文字數據
+        resTotal.innerText = formatCurrency(totalAssets);
+        resPrincipal.innerText = formatCurrency(totalPrincipal);
+        resInterest.innerText = formatCurrency(totalInterest);
+        resInterestLabel.innerText = totalInterest < 0 ? '實質購買力減損' : '總獲利金額';
+
+        if (totalPrincipal > 0) {
+            const roi = (totalInterest / totalPrincipal) * 100;
+            const multiple = totalAssets / totalPrincipal;
+            const sign = roi >= 0 ? '+' : '';
+            resRoi.innerText = `${sign}${roi.toFixed(1)}%`;
+            resMultiple.innerText = `${multiple.toFixed(2)}x`;
+        } else {
+            resRoi.innerText = '0.0%';
+            resMultiple.innerText = '0.00x';
+        }
+
+        renderChart({
+            totalPrincipal,
+            totalInterest,
+            totalAssets,
+            yearLabels,
+            principalSeries,
+            assetsSeries
+        });
+    }
+
+    function renderChart(data) {
+        const ctx = document.getElementById('myChart').getContext('2d');
+        if (myChart) {
+            myChart.destroy();
+        }
+
+        if (currentChartType === 'doughnut') {
+            renderDoughnut(ctx, data);
+        } else {
+            renderLine(ctx, data);
+        }
+    }
+
+    function renderDoughnut(ctx, { totalPrincipal, totalInterest, totalAssets }) {
+        // 零值防呆
+        if (totalPrincipal <= 0 && totalAssets <= 0) {
+            customLegend.innerHTML = `<span style="color:#666666;">請調整本金或每月投入金額以查看比例</span>`;
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['尚無投入金額'],
+                    datasets: [{ data: [1], backgroundColor: ['#262626'], borderWidth: 0 }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                    cutout: '75%'
+                }
+            });
+            return;
+        }
+
+        let labels, values, colors;
+        if (totalInterest >= 0) {
+            const pPct = ((totalPrincipal / totalAssets) * 100).toFixed(1);
+            const iPct = ((totalInterest / totalAssets) * 100).toFixed(1);
+            labels = ['總投入本金', '總獲利金額'];
+            values = [totalPrincipal, totalInterest];
+            colors = ['#3A3A3A', '#FFFFFF'];
+            customLegend.innerHTML = `
+                <div class="legend-item"><span class="legend-dot" style="background:#3A3A3A;"></span>本金 ${pPct}%</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#FFFFFF;"></span>獲利 ${iPct}%</div>
+            `;
+        } else {
+            // 通膨大於報酬時的實質侵蝕狀態
+            const remain = Math.max(0, totalAssets);
+            const loss = Math.abs(totalInterest);
+            const rPct = ((remain / totalPrincipal) * 100).toFixed(1);
+            const lPct = ((loss / totalPrincipal) * 100).toFixed(1);
+            labels = ['實質剩餘資產', '通膨侵蝕'];
+            values = [remain, loss];
+            colors = ['#FFFFFF', '#555555'];
+            customLegend.innerHTML = `
+                <div class="legend-item"><span class="legend-dot" style="background:#FFFFFF;"></span>實質資產 ${rPct}%</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#555555;"></span>通膨侵蝕 ${lPct}%</div>
+            `;
+        }
+
+        myChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 200 },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => ` ${context.label}: ${formatCurrency(context.raw)}`
+                        }
+                    }
+                },
+                cutout: '75%'
+            }
+        });
+    }
+
+    function renderLine(ctx, { yearLabels, principalSeries, assetsSeries }) {
+        customLegend.innerHTML = `
+            <div class="legend-item"><span class="legend-dot" style="background:#FFFFFF;"></span>預估總資產</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#666666;"></span>累積投入本金</div>
+        `;
+
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: yearLabels,
+                datasets: [
+                    {
+                        label: '預估總資產',
+                        data: assetsSeries,
+                        borderColor: '#FFFFFF',
+                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.25,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#FFFFFF'
+                    },
+                    {
+                        label: '累積投入本金',
+                        data: principalSeries,
+                        borderColor: '#666666',
+                        borderDash: [5, 5],
+                        borderWidth: 1.5,
+                        fill: false,
+                        tension: 0,
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        pointHoverBackgroundColor: '#888888'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 200 },
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => ` ${context.dataset.label}: ${formatCurrency(context.raw)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#777777', maxTicksLimit: 6 },
+                        grid: { display: false }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#777777',
+                            maxTicksLimit: 5,
+                            callback: (val) => val >= 10000 ? `${Math.round(val / 10000)}萬` : val
+                        },
+                        grid: { color: '#222222' }
+                    }
+                }
+            }
+        });
+    }
+
+    // 滑桿與數字輸入框雙向綁定
+    controls.forEach(({ slider, input, min, max, isFloat }) => {
+        slider.addEventListener('input', () => {
+            input.value = slider.value;
+            calculate();
+        });
+
+        input.addEventListener('input', () => {
+            const val = isFloat ? parseFloat(input.value) : parseInt(input.value);
+            if (!isNaN(val)) {
+                slider.value = Math.min(max, Math.max(min, val));
+                calculate();
+            }
+        });
+
+        input.addEventListener('blur', () => {
+            let val = isFloat ? parseFloat(input.value) : parseInt(input.value);
+            if (isNaN(val)) val = min;
+            val = Math.min(max, Math.max(min, val));
+            input.value = val;
+            slider.value = val;
+            calculate();
+        });
+    });
+
+    // 快捷情境按鈕
+    presetButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const rate = btn.dataset.rate;
+            controls[2].slider.value = rate;
+            controls[2].input.value = rate;
+            calculate();
+        });
+    });
+
+    // 通膨開關
+    toggleInflation.addEventListener('change', calculate);
+
+    // 雙圖表切換
+    tabDoughnut.addEventListener('click', () => {
+        currentChartType = 'doughnut';
+        tabDoughnut.classList.add('active');
+        tabLine.classList.remove('active');
+        calculate();
+    });
+
+    tabLine.addEventListener('click', () => {
+        currentChartType = 'line';
+        tabLine.classList.add('active');
+        tabDoughnut.classList.remove('active');
+        calculate();
+    });
+
+    window.addEventListener('load', calculate);
+</script>
+</body>
+</html>
